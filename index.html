@@ -33,7 +33,7 @@ body:before{content:"";position:fixed;inset:0;background:radial-gradient(circle 
 <a class="tool-card" href="caution.html"><div class="visual" data-no="05"><div class="visual-code">NOTES</div><div class="symbol">!</div></div><div class="card-body"><div class="code">GUIDE 05</div><div class="name">注意点</div><div class="desc">撮影時・画像準備時の注意事項を確認。</div></div><div class="open">OPEN GUIDE <span>→</span></div></a>
 </div></div></section>
 <script>
-const PASSWORD='1219',AUTH_KEY='IMAGE_TOOL_AUTH',ACTIVE_KEY='IMAGE_TOOL_LAST_ACTIVE',TIMEOUT_MS=30*60*1000;
+const PASSWORD='0928',AUTH_KEY='IMAGE_TOOL_AUTH',ACTIVE_KEY='IMAGE_TOOL_LAST_ACTIVE',TIMEOUT_MS=30*60*1000;
 let input='';const dots=[...document.querySelectorAll('.dot')],status=document.getElementById('status'),panel=document.getElementById('panel'),granted=document.getElementById('granted'),dashboard=document.getElementById('dashboard');
 function validAuth(){const last=Number(localStorage.getItem(ACTIVE_KEY)||0);return localStorage.getItem(AUTH_KEY)==='1'&&last>0&&Date.now()-last<TIMEOUT_MS}
 function showDashboard(){panel.style.display='none';dashboard.classList.add('show');document.body.classList.remove('lock-mode');document.body.style.overflow='auto'}
