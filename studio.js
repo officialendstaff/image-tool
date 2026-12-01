@@ -1,0 +1,33 @@
+(()=>{"use strict";
+const $=id=>document.getElementById(id), poses=["立ち・正面","立ち・斜め左","立ち・斜め右","立ち・横向き","立ち・振り返り","立ち・片足重心","壁にもたれる","窓辺に立つ","歩行・正面","歩行・斜め","椅子・正面","椅子・斜め","椅子・横向き","椅子・浅く腰掛ける","ソファ・正面","ソファ・横向き","ソファ・斜め","ソファ・背もたれに自然に寄りかかる","スツール・正面","スツール・斜め","テーブル横に立つ","手すりに軽く手を添える","階段に立つ","階段に腰掛ける","窓辺に座る","上半身・正面","上半身・横顔","上半身・振り返り","上半身・斜め","自然な歩き出し"];
+const key="IMAGE_STUDIO_HISTORY_V1";let history=[];try{history=JSON.parse(localStorage.getItem(key)||"[]");if(!Array.isArray(history))history=[]}catch{}let images={a:null,b:null},focus="a",lastConfig=null;
+const status=t=>$("status").textContent=t;
+for(const v of poses){const o=document.createElement("option");o.value=v;o.textContent=v;$("pose").append(o)}
+function put(k,f){if(!f||!f.type.startsWith("image/"))return;const box=$(k);if(images[k])URL.revokeObjectURL(images[k].url);const url=URL.createObjectURL(f);images[k]={file:f,url};const im=document.createElement("img");im.src=url;im.alt=k==="a"?"基準画像":"参照画像";box.replaceChildren(im);generate()}
+function clearImage(k){if(images[k])URL.revokeObjectURL(images[k].url);images[k]=null;$(k).textContent="画像をドロップ / Ctrl+V";$(k+"f").value="";generate()}
+for(const k of ["a","b"]){$(k+"f").onchange=e=>put(k,e.target.files[0]);$(k).onclick=()=>{focus=k;$(k).focus()};$(k).onfocus=()=>focus=k;$(k).ondragover=e=>e.preventDefault();$(k).ondrop=e=>{e.preventDefault();put(k,e.dataTransfer.files[0])};$(k+"r").onclick=()=>clearImage(k);$(k+"c").onclick=async()=>{if(!images[k])return status("画像が未登録です");try{const im=$(k).querySelector("img"),c=document.createElement("canvas");c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext("2d").drawImage(im,0,0);const blob=await new Promise(r=>c.toBlob(r,"image/png"));await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);status("画像をコピーしました")}catch{status("画像コピーに失敗しました。元ファイルを添付してください。")}}}
+document.addEventListener("paste",e=>{const f=[...e.clipboardData.items].find(i=>i.kind==="file"&&i.type.startsWith("image/"));if(f){e.preventDefault();put(focus,f.getAsFile())}});
+const val=id=>$(id).value, checked=id=>$(id).checked;
+function generate(){const changed=[],fixed=["顔立ち・年齢感・自然な身体比率・髪型・人物の同一性"];
+if(checked("p"))changed.push("ポーズ："+val("pose")+"。身体の向き："+val("body")+"。腕・手："+val("arms")+"。脚："+val("legs")+"。視線："+val("gaze")+"。基準画像の元のポーズには拘束されず、重心・関節・姿勢を自然に調整する。");else fixed.push("ポーズ・身体の向き・手足の位置・視線");
+if(checked("bg"))changed.push("背景：参照画像Bまたは補足指示に従う。人物の姿勢と整合する家具配置にする。");else fixed.push("背景・家具");
+if(checked("cl"))changed.push("衣装：参照画像Bまたは補足指示に従う。衣服の自然な形状と質感を維持する。");else fixed.push("衣装・靴");
+if(checked("cam"))changed.push("撮影範囲："+val("frame")+"。カメラ位置："+val("angle")+"。新しい構図を優先する。");else fixed.push("画角・構図");
+if(checked("exp"))changed.push("表情："+val("expression"));else fixed.push("表情");
+if(!changed.length){$("prompt").value="変更する項目を選択してください。";lastConfig=null;return}
+const b=images.b?"画像Bは選択した変更項目の参考にのみ使用する。画像Bの人物の顔や体型を移さない。":"画像Bは使用しない。以下の文章による指示を使用する。";
+$("prompt").value=["画像Aを唯一の人物基準として使用する。"+b,"【維持する項目】",fixed.join("、"),"【変更する項目】",...changed,val("extra").trim()?"【補足】"+val("extra").trim():"","指定した変更以外は行わない。自然な人体構造、手指、重心、光源と影、写真としての整合性を保つ。基準人物を別人に変えない。"].filter(Boolean).join("\n");lastConfig={shop:val("shop"),person:val("person"),pose:checked("p")?val("pose"):"",frame:checked("cam")?val("frame"):""};status("プロンプトを更新しました")}
+$("generate").onclick=generate;for(const id of ["p","bg","cl","cam","exp","pose","body","gaze","arms","legs","frame","angle","expression","shop","person","extra"])$(id).addEventListener("change",generate);
+function counts(){const m=new Map(poses.map(p=>[p,0]));for(const h of history)if(h.shop===val("shop")&&m.has(h.pose))m.set(h.pose,m.get(h.pose)+1);return m}
+function ranked(){const m=counts(),person=val("person");const used=new Set(history.filter(h=>h.shop===val("shop")&&person&&h.person===person).map(h=>h.pose));return poses.map(p=>({p,n:m.get(p),used:used.has(p),r:Math.random()})).sort((a,b)=>Number(a.used)-Number(b.used)||a.n-b.n||a.r-b.r).map(x=>x.p)}
+$("suggest").onclick=()=>{$("p").checked=true;$("pose").value=ranked()[0];generate()};
+$("six").onclick=()=>{const groups=[p=>p.startsWith("立ち"),p=>p.startsWith("椅子")||p.startsWith("スツール"),p=>p.startsWith("上半身"),p=>p.includes("振り返り"),p=>p.includes("歩"),p=>p.startsWith("ソファ")||p.includes("窓辺")];const all=ranked(),used=new Set(),box=$("plan");box.replaceChildren();groups.forEach((test,i)=>{const p=all.find(x=>test(x)&&!used.has(x))||all.find(x=>!used.has(x));used.add(p);const row=document.createElement("div");row.className="entry";const t=document.createElement("span");t.textContent=String(i+1).padStart(2,"0")+" "+p;const b=document.createElement("button");b.textContent="選択";b.onclick=()=>{$("p").checked=true;$("cam").checked=true;$("pose").value=p;$("frame").value=i===2?"上半身":"全身";$("body").selectedIndex=0;$("arms").selectedIndex=0;$("legs").selectedIndex=0;$("gaze").selectedIndex=i%4;generate()};row.append(t,b);box.append(row)})};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("prompt").value);status("コピーしました")}catch{$("prompt").select();status("選択しました。Ctrl+Cでコピーしてください。")}};
+$("repair").onclick=()=>{$("prompt").value+="\n\n【修正指示】\n直前の生成結果の問題箇所だけを修正する。人物基準は引き続き画像Aとし、顔や体型の変化を累積させない。修正箇所：";$("prompt").focus()};
+function persist(){try{localStorage.setItem(key,JSON.stringify(history));return true}catch{status("履歴を保存できませんでした");return false}}
+function render(){const box=$("history");box.replaceChildren();const m=counts();const summary=document.createElement("div");summary.textContent="店舗別使用回数："+[...m].filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).map(x=>x.join("：")+"回").join(" ／ ");box.append(summary);for(const h of history.slice(-30).reverse()){const row=document.createElement("div");row.className="entry";const t=document.createElement("span");t.textContent=[h.date,h.shop,h.person,h.pose||"ポーズ変更なし",h.frame].filter(Boolean).join(" ｜ ");row.append(t);box.append(row)}}
+$("save").onclick=()=>{if(!lastConfig)return status("先にプロンプトを生成してください");history.push({...lastConfig,date:new Date().toLocaleString("ja-JP")});if(persist())status("採用済みとして記録しました");render()};
+$("clear").onclick=()=>{if(confirm("このブラウザの制作履歴を全て消去しますか？")){history=[];persist();render()}};
+$("export").onclick=()=>{const esc=v=>'"'+String(v??"").replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';const csv=[["日時","店舗","制作ID","ポーズ","撮影範囲"],...history.map(h=>[h.date,h.shop,h.person,h.pose,h.frame])].map(r=>r.map(esc).join(",")).join("\r\n");const u=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download="image-studio-history.csv";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+$("shop").addEventListener("change",render);render();generate();
+})();
